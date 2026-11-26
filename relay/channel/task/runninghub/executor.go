@@ -154,6 +154,9 @@ type MediaReader func(ctx context.Context, input, kind string) (filename string,
 
 // BuildTask uploads the request media and resolves the node overrides.
 func (w *Workflow) BuildTask(ctx context.Context, client *rh.Client, in Inputs, read MediaReader) (rh.CreateTaskRequest, error) {
+	if w.Mapping.API != nil {
+		return rh.CreateTaskRequest{}, fmt.Errorf("model %s runs on the RunningHub model API, not a workflow; call it through /v1/video/generations", w.ModelName)
+	}
 	capacity := w.Mapping.MediaCapacity()
 	for kind, items := range map[string][]string{mediaworkflow.RoleImage: in.Images, mediaworkflow.RoleVideo: in.Videos, mediaworkflow.RoleAudio: in.Audios} {
 		if len(items) > capacity[kind] {

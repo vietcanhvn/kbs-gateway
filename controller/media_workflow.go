@@ -253,6 +253,9 @@ func applyMediaWorkflowPayload(record *model.MediaWorkflow, payload mediaWorkflo
 	if record.Executor != model.MediaWorkflowExecutorRunningHub && record.Executor != model.MediaWorkflowExecutorComfyUI {
 		return errors.New("executor must be runninghub or comfyui")
 	}
+	if payload.InputMapping != nil && payload.InputMapping.API != nil {
+		return applyModelAPIPayload(record, payload)
+	}
 	if record.Executor == model.MediaWorkflowExecutorRunningHub && !regexp.MustCompile(`^\d{6,}$`).MatchString(record.WorkflowID) {
 		return errors.New("RunningHub workflow ID must be the number from the /workflow/<id> link")
 	}

@@ -40,6 +40,8 @@ type TaskAdaptor struct {
 	// readMedia and httpClient are replaceable in tests.
 	readMedia  MediaReader
 	httpClient *http.Client
+	// modelAPI is set while a submit runs on the model API (modelapi.go).
+	modelAPI *modelAPISubmit
 }
 
 var _ channel.TaskAdaptor = (*TaskAdaptor)(nil)
@@ -115,6 +117,9 @@ func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInf
 	if err != nil {
 		return nil
 	}
+	if workflow.Mapping.API != nil {
+		return modelAPIBilling(workflow.Mapping, inputs)
+	}
 	// Per-call workflows (pictures): the model price is the base tier's; a
 	// bigger tier (2K / 4K) costs its measured multiplier (KBS 12/11 - a 4K
 	// picture was billed like a 1K one).
@@ -177,6 +182,9 @@ func BilledSeconds(mapping mediaworkflow.InputMapping, requested int, workflowDe
 }
 
 func (a *TaskAdaptor) BuildRequestURL(_ *relaycommon.RelayInfo) (string, error) {
+	if a.modelAPI != nil {
+		return a.baseURL + rh.ModelAPIPath + a.modelAPI.endpoint, nil
+	}
 	return a.baseURL + "/task/openapi/create", nil
 }
 
@@ -211,6 +219,9 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 	inputs, err := taskInputs(req)
 	if err != nil {
 		return nil, localRequestError(err)
+	}
+	if workflow.Mapping.API != nil {
+		return a.buildModelAPIBody(c, info, workflow, req, inputs)
 	}
 	client, err := a.client(info.ChannelSetting.Proxy)
 	if err != nil {
@@ -248,10 +259,16 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 const contextKeyOutput = "runninghub_output_preference"
 
 func (a *TaskAdaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, requestBody io.Reader) (*http.Response, error) {
+	if a.modelAPI != nil {
+		return a.doModelAPIRequest(c, info, requestBody)
+	}
 	return channel.DoTaskApiRequest(a, c, info, requestBody)
 }
 
 func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo) (string, []byte, *taskdto.TaskError) {
+	if a.modelAPI != nil {
+		return a.modelAPIResponse(c, resp, info)
+	}
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {
@@ -315,6 +332,9 @@ func submitErrorStatus(code int) int {
 
 func (a *TaskAdaptor) FetchTask(baseURL, key string, body map[string]any, proxy string) (*http.Response, error) {
 	upstreamID, _ := body["task_id"].(string)
+	if rest, ok := strings.CutPrefix(upstreamID, modelAPITaskPrefix); ok {
+		return a.fetchModelAPITask(baseURL, key, rest, proxy)
+	}
 	taskID, kind, nodes := ParseUpstreamTaskID(upstreamID)
 	if taskID == "" {
 		return nil, fmt.Errorf("invalid task_id")
@@ -435,6 +455,10 @@ func (a *TaskAdaptor) ConvertToOpenAIVideo(originTask *model.Task) ([]byte, erro
 }
 
 func (a *TaskAdaptor) CancelTask(ctx context.Context, baseURL, key, upstreamTaskID, proxy string) error {
+	if strings.HasPrefix(upstreamTaskID, modelAPITaskPrefix) {
+		// The model API has no cancel call (none known on 26/11).
+		return channel.ErrTaskCancellationUnsupported
+	}
 	taskID, _, _ := ParseUpstreamTaskID(upstreamTaskID)
 	if taskID == "" {
 		return channel.ErrTaskNotCancellable

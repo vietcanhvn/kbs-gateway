@@ -35,6 +35,9 @@ type InputMapping struct {
 	// take at 720p costs ~3.2x its 480p run; Real Skin 2K ~5x 720p). A tier
 	// not listed keeps the pixel-count scale (ResolutionScale, never below 1).
 	ResolutionPrices map[string]float64 `json:"resolution_prices,omitempty"`
+	// API, when set, runs a hosted model endpoint (RunningHub Standard Model
+	// API) instead of the workflow; Inputs then stay empty (see modelapi.go).
+	API *ModelAPI `json:"api,omitempty"`
 }
 
 // InputBinding binds one request role to one node input.

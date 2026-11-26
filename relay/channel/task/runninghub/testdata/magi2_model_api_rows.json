@@ -1,0 +1,77 @@
+[
+  {
+    "model_name": "rh-magi2-t2v",
+    "title": "MAGI-2 Text to Video (RunningHub model API)",
+    "workflow_id": "sand-ai/magi-2/text-to-video",
+    "media_kind": "video",
+    "executor": "runninghub",
+    "enabled": true,
+    "input_mapping": {
+      "inputs": [],
+      "billing": "per_second",
+      "api": {
+        "endpoint": "sand-ai/magi-2/text-to-video",
+        "params": [
+          {"name": "prompt", "role": "prompt", "required": true, "max_length": 15000},
+          {"name": "duration", "role": "duration", "required": true, "min": 4, "max": 30, "default": 5},
+          {"name": "aspectRatio", "role": "aspect_ratio", "default": "16:9", "enum": {"21:9": "21:9", "16:9": "16:9", "4:3": "4:3", "1:1": "1:1", "3:4": "3:4", "9:16": "9:16"}},
+          {"name": "resolution", "role": "fixed", "value": "1080p"},
+          {"name": "generateAudio", "role": "generate_audio", "default": true},
+          {"name": "seed", "role": "seed"}
+        ]
+      }
+    }
+  },
+  {
+    "model_name": "rh-magi2-fl2v",
+    "title": "MAGI-2 First/Last Frame to Video (RunningHub model API)",
+    "workflow_id": "sand-ai/magi-2/image-to-video",
+    "media_kind": "video",
+    "executor": "runninghub",
+    "enabled": true,
+    "input_mapping": {
+      "inputs": [],
+      "billing": "per_second",
+      "api": {
+        "endpoint": "sand-ai/magi-2/image-to-video",
+        "params": [
+          {"name": "imageUrl", "role": "image", "index": 0, "required": true},
+          {"name": "endImageUrl", "role": "last_frame"},
+          {"name": "prompt", "role": "prompt", "max_length": 15000},
+          {"name": "duration", "role": "duration", "required": true, "min": 4, "max": 30, "default": 5},
+          {"name": "aspectRatio", "role": "aspect_ratio", "enum": {"21:9": "21:9", "16:9": "16:9", "4:3": "4:3", "1:1": "1:1", "3:4": "3:4", "9:16": "9:16"}},
+          {"name": "resolution", "role": "fixed", "value": "1080p"},
+          {"name": "generateAudio", "role": "generate_audio", "default": true},
+          {"name": "seed", "role": "seed"}
+        ]
+      }
+    }
+  },
+  {
+    "model_name": "rh-magi2-ref2v",
+    "title": "MAGI-2 Reference to Video / video edit (RunningHub model API)",
+    "workflow_id": "sand-ai/magi-2/reference-to-video",
+    "media_kind": "video",
+    "executor": "runninghub",
+    "enabled": true,
+    "input_mapping": {
+      "inputs": [],
+      "billing": "per_second",
+      "api": {
+        "endpoint": "sand-ai/magi-2/reference-to-video",
+        "params": [
+          {"name": "prompt", "role": "prompt", "required": true, "max_length": 15000},
+          {"name": "imageUrls", "role": "image", "list": true, "max_items": 10},
+          {"name": "videoUrls", "role": "video", "list": true, "max_items": 5},
+          {"name": "audioUrls", "role": "audio", "list": true, "max_items": 5},
+          {"name": "duration", "role": "duration", "required": true, "min": 4, "max": 30, "default": 5},
+          {"name": "aspectRatio", "role": "aspect_ratio", "enum": {"21:9": "21:9", "16:9": "16:9", "4:3": "4:3", "1:1": "1:1", "3:4": "3:4", "9:16": "9:16"}},
+          {"name": "resolution", "role": "fixed", "value": "1080p"},
+          {"name": "generateAudio", "role": "generate_audio", "default": true},
+          {"name": "seed", "role": "seed"}
+        ],
+        "required_any": ["imageUrls", "videoUrls", "audioUrls"]
+      }
+    }
+  }
+]

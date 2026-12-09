@@ -9,7 +9,7 @@
     "input_mapping": {
       "inputs": [],
       "billing": "per_second",
-      "settle_markup": 1.333,
+      "settle_markup": 1.3333,
       "resolution_prices": {
         "480p": 1,
         "720p": 2.167,
@@ -91,7 +91,7 @@
     "input_mapping": {
       "inputs": [],
       "billing": "per_second",
-      "settle_markup": 1.333,
+      "settle_markup": 1.3333,
       "resolution_prices": {
         "480p": 1,
         "720p": 2.167,
@@ -184,7 +184,7 @@
     "input_mapping": {
       "inputs": [],
       "billing": "per_second",
-      "settle_markup": 1.333,
+      "settle_markup": 1.3333,
       "resolution_prices": {
         "480p": 1,
         "720p": 2.167,
@@ -292,7 +292,7 @@
     "input_mapping": {
       "inputs": [],
       "billing": "per_second",
-      "settle_markup": 1.333,
+      "settle_markup": 1.3333,
       "resolution_prices": {
         "480p": 1,
         "720p": 2.054,
@@ -374,7 +374,7 @@
     "input_mapping": {
       "inputs": [],
       "billing": "per_second",
-      "settle_markup": 1.333,
+      "settle_markup": 1.3333,
       "resolution_prices": {
         "480p": 1,
         "720p": 2.054,
@@ -467,7 +467,7 @@
     "input_mapping": {
       "inputs": [],
       "billing": "per_second",
-      "settle_markup": 1.333,
+      "settle_markup": 1.3333,
       "resolution_prices": {
         "480p": 1,
         "720p": 2.054,

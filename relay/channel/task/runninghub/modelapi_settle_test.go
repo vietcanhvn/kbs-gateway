@@ -32,7 +32,7 @@ func TestHappyWanRowsAreValidModelAPIRows(t *testing.T) {
 		assert.NoError(t, row.InputMapping.API.Validate(), row.ModelName)
 		assert.NoError(t, row.InputMapping.Validate(nil), row.ModelName)
 		assert.Equal(t, row.WorkflowID, row.InputMapping.API.Endpoint, row.ModelName)
-		assert.Equal(t, 1.333, row.InputMapping.SettleMarkup, row.ModelName)
+		assert.Equal(t, 1.3333, row.InputMapping.SettleMarkup, row.ModelName)
 		assert.Equal(t, "per_second", row.InputMapping.Billing, row.ModelName)
 	}
 }
@@ -123,12 +123,12 @@ func TestModelAPISettlesFromTheReportedCost(t *testing.T) {
 		settles bool
 		want    int
 	}{
-		{"reported cost x markup x quota per unit", settleTask("rh-happywan-std-ref2v", 600000, 1, usage), true, 767808},
-		{"the group ratio applies", settleTask("rh-happywan-std-ref2v", 600000, 0.5, usage), true, 383904},
+		{"reported cost x markup x quota per unit", settleTask("rh-happywan-std-ref2v", 600000, 1, usage), true, 767981},
+		{"the group ratio applies", settleTask("rh-happywan-std-ref2v", 600000, 0.5, usage), true, 383990},
 		{"consumeMoney when there is no third-party cost", settleTask("rh-happywan-prime-t2v", 600000, 1,
-			`{"usage":{"consumeMoney":0.9,"thirdPartyConsumeMoney":null}}`), true, 599850},
+			`{"usage":{"consumeMoney":0.9,"thirdPartyConsumeMoney":null}}`), true, 599985},
 		{"third-party cost of 0 falls back to consumeMoney", settleTask("rh-happywan-prime-t2v", 600000, 1,
-			`{"usage":{"consumeMoney":"0.9","thirdPartyConsumeMoney":"0"}}`), true, 599850},
+			`{"usage":{"consumeMoney":"0.9","thirdPartyConsumeMoney":"0"}}`), true, 599985},
 		{"never above 3x the pre-charge", settleTask("rh-happywan-std-ref2v", 100000, 1, usage), true, 300000},
 		{"no usage keeps the pre-charge", settleTask("rh-happywan-std-ref2v", 600000, 1, `{"status":"succeeded","usage":null}`), true, 0},
 		{"unreadable cost keeps the pre-charge", settleTask("rh-happywan-std-ref2v", 600000, 1, `{"usage":{"thirdPartyConsumeMoney":"n/a"}}`), true, 0},

@@ -91,3 +91,49 @@ func TestModelAPIResolutionParameter(t *testing.T) {
 	assert.Equal(t, "", parseModelAPI(t, `{"endpoint":"x/y","params":[{"name":"resolution","role":"fixed","value":"1080p"}]}`).SentResolution("720p"),
 		"a fixed resolution is not a tier the request picks")
 }
+
+func TestModelAPIStringParameterSendsNumbersAsText(t *testing.T) {
+	api := parseModelAPI(t, `{"endpoint":"alibaba/happywan-standard/text-to-video","params":[
+		{"name":"prompt","role":"prompt","required":true},
+		{"name":"duration","role":"duration","required":true,"min":2,"max":45,"default":5,"string":true},
+		{"name":"seed","role":"seed","string":true},
+		{"name":"steps","role":"fixed","value":30,"string":true}]}`)
+	require.NoError(t, api.Validate())
+	resolve := func(_, item string) (string, error) { return item, nil }
+
+	body, err := api.BuildBody(APIRequest{MediaRequest: MediaRequest{Prompt: "a kite", Duration: 10, Seed: 7}}, resolve)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"prompt": "a kite", "duration": "10", "seed": "7", "steps": "30"}, body)
+
+	body, err = api.BuildBody(APIRequest{MediaRequest: MediaRequest{Prompt: "a kite", Duration: 90}}, resolve)
+	require.NoError(t, err)
+	assert.Equal(t, "45", body["duration"], "clamped to max, then written as text")
+
+	body, err = api.BuildBody(APIRequest{MediaRequest: MediaRequest{Prompt: "a kite"}}, resolve)
+	require.NoError(t, err)
+	assert.Equal(t, "5", body["duration"], "a numeric default is sent as text too")
+	assert.Equal(t, float64(5), api.DefaultSeconds(), "billing still reads the default as a number")
+
+	withTextDefault := parseModelAPI(t, `{"endpoint":"x/y","params":[{"name":"duration","role":"duration","default":"6","string":true}]}`)
+	require.NoError(t, withTextDefault.Validate())
+	assert.Equal(t, float64(6), withTextDefault.DefaultSeconds())
+	body, err = withTextDefault.BuildBody(APIRequest{}, resolve)
+	require.NoError(t, err)
+	assert.Equal(t, "6", body["duration"])
+
+	plain := parseModelAPI(t, `{"endpoint":"x/y","params":[{"name":"duration","role":"duration","default":5}]}`)
+	body, err = plain.BuildBody(APIRequest{MediaRequest: MediaRequest{Duration: 10}}, resolve)
+	require.NoError(t, err)
+	assert.Equal(t, int64(10), body["duration"], "without string the number is sent as before")
+
+	err = parseModelAPI(t, `{"endpoint":"x/y","params":[{"name":"imageUrl","role":"image","string":true}]}`).Validate()
+	assert.ErrorContains(t, err, "string is for numbers")
+}
+
+func TestInputMappingSettleMarkup(t *testing.T) {
+	api := parseModelAPI(t, `{"endpoint":"x/y","params":[{"name":"prompt","role":"prompt"}]}`)
+	assert.NoError(t, InputMapping{API: api, SettleMarkup: 1.333}.Validate(nil))
+	assert.NoError(t, InputMapping{API: api}.Validate(nil))
+	assert.ErrorContains(t, InputMapping{API: api, SettleMarkup: -1}.Validate(nil), "settle_markup must be")
+	assert.ErrorContains(t, InputMapping{SettleMarkup: 1.333}.Validate(nil), "settle_markup is for model API rows")
+}

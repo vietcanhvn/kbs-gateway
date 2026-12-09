@@ -34,6 +34,15 @@ type TaskPollingAdaptor interface {
 	AdjustBillingOnComplete(task *model.Task, taskResult *relaycommon.TaskInfo) int
 }
 
+// UpstreamCostSettler is an optional TaskPollingAdaptor extension: a task
+// priced per call (fixed model price, PerCallBilling) is still settled on
+// completion when the adaptor says it reads the real cost the upstream
+// reported for it (a RunningHub model API row with settle_markup). Every
+// other per-call task keeps skipping the settlement.
+type UpstreamCostSettler interface {
+	SettlesFromUpstreamCost(task *model.Task) bool
+}
+
 // GetTaskAdaptorFunc 由 main 包注入，用于获取指定平台的任务适配器。
 // 打破 service -> relay -> relay/channel -> service 的循环依赖。
 var GetTaskAdaptorFunc func(platform constant.TaskPlatform) TaskPollingAdaptor
@@ -691,9 +700,17 @@ func truncateBase64(s string) string {
 //  2. taskResult.TotalTokens > 0 → 按 token 重算
 //  3. 都不满足 → 保持预扣额度不变
 func settleTaskBillingOnComplete(ctx context.Context, adaptor TaskPollingAdaptor, task *model.Task, taskResult *relaycommon.TaskInfo) {
-	// 0. 按次计费的任务不做差额结算
+	// 0. 按次计费的任务不做差额结算 - unless the adaptor settles it from the
+	// cost the upstream reported (UpstreamCostSettler); then only its answer counts.
 	if bc := task.PrivateData.BillingContext; bc != nil && bc.PerCallBilling {
-		logger.LogInfo(ctx, fmt.Sprintf("任务 %s 按次计费，跳过差额结算", task.TaskID))
+		settler, ok := adaptor.(UpstreamCostSettler)
+		if !ok || !settler.SettlesFromUpstreamCost(task) {
+			logger.LogInfo(ctx, fmt.Sprintf("任务 %s 按次计费，跳过差额结算", task.TaskID))
+			return
+		}
+		if actualQuota := adaptor.AdjustBillingOnComplete(task, taskResult); actualQuota > 0 {
+			RecalculateTaskQuota(ctx, task, actualQuota, "upstream reported cost")
+		}
 		return
 	}
 	// 1. 优先让 adaptor 决定最终额度

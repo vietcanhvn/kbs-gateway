@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -43,7 +44,9 @@ type ModelAPI struct {
 //   - fixed: always Value
 //
 // Default is sent when the request leaves the role empty; without a default
-// the parameter is left out.
+// the parameter is left out. String sends a number (duration, seed, a numeric
+// default or fixed value) as its decimal text, for endpoints whose schema
+// types it as a string enum ("10", not 10 - HappyWan's duration).
 type APIParam struct {
 	Name      string            `json:"name"`
 	Role      string            `json:"role"`
@@ -57,6 +60,7 @@ type APIParam struct {
 	Enum      map[string]string `json:"enum,omitempty"`
 	Default   any               `json:"default,omitempty"`
 	Value     any               `json:"value,omitempty"`
+	String    bool              `json:"string,omitempty"`
 }
 
 // APIRequest is a request reduced to model API inputs. Media hold what the
@@ -102,6 +106,9 @@ func (a *ModelAPI) Validate() error {
 		}
 		if param.Index < 0 || param.MaxItems < 0 || param.MaxLength < 0 {
 			return fmt.Errorf("api parameter %s: index, max_items and max_length cannot be negative", param.Name)
+		}
+		if param.String && (isMediaRole(param.Role) || param.Role == RoleLastFrame) {
+			return fmt.Errorf("api parameter %s: string is for numbers (duration, seed, fixed values), not media", param.Name)
 		}
 		if param.List && (!isMediaRole(param.Role) || param.MaxItems == 0) {
 			return fmt.Errorf("api parameter %s: list is for image, video or audio and needs max_items", param.Name)
@@ -198,6 +205,9 @@ func (a *ModelAPI) BuildBody(req APIRequest, resolve func(kind, item string) (st
 			}
 			continue
 		}
+		if param.String {
+			value = numberAsText(value)
+		}
 		if text, isText := value.(string); isText && param.MaxLength > 0 && utf8.RuneCountInString(text) > param.MaxLength {
 			return nil, requestErrorf("%s is longer than %d characters", param.Role, param.MaxLength)
 		}
@@ -241,6 +251,18 @@ func (a *ModelAPI) BuildBody(req APIRequest, resolve func(kind, item string) (st
 		}
 	}
 	return body, nil
+}
+
+// numberAsText writes a number as its shortest decimal text (10 -> "10",
+// 2.5 -> "2.5"); text and other values stay as they are.
+func numberAsText(value any) any {
+	switch value.(type) {
+	case float64, int, int64:
+		if number, ok := numberOf(value); ok {
+			return strconv.FormatFloat(number, 'f', -1, 64)
+		}
+	}
+	return value
 }
 
 // requestValue is what the request gives the parameter, else its Default.

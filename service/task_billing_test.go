@@ -1226,3 +1226,69 @@ func TestSettle_NonPerCallBilling_AppliesAdaptorAdjustment(t *testing.T) {
 	require.NotNil(t, log)
 	assert.Equal(t, model.LogTypeRefund, log.Type)
 }
+
+// upstreamCostAdaptor settles per-call tasks from the upstream's reported cost
+// (service.UpstreamCostSettler), like a RunningHub model API row with settle_markup.
+type upstreamCostAdaptor struct {
+	mockAdaptor
+	settles bool
+}
+
+func (m *upstreamCostAdaptor) SettlesFromUpstreamCost(_ *model.Task) bool { return m.settles }
+
+func TestSettle_PerCallBilling_UpstreamCostSettlerApplies(t *testing.T) {
+	truncate(t)
+	ctx := context.Background()
+
+	const userID, tokenID, channelID = 33, 33, 33
+	const initQuota, preConsumed = 10000, 5000
+	const actual = 7000
+	const tokenRemain = 8000
+
+	seedUser(t, userID, initQuota)
+	seedToken(t, tokenID, userID, "sk-upstream-cost", tokenRemain)
+	seedChannel(t, channelID)
+
+	task := makeTask(userID, channelID, preConsumed, tokenID, BillingSourceWallet, 0)
+	task.PrivateData.BillingContext.PerCallBilling = true
+
+	adaptor := &upstreamCostAdaptor{mockAdaptor: mockAdaptor{adjustReturn: actual}, settles: true}
+	settleTaskBillingOnComplete(ctx, adaptor, task, &relaycommon.TaskInfo{Status: model.TaskStatusSuccess, TotalTokens: 9999})
+
+	assert.Equal(t, initQuota-(actual-preConsumed), getUserQuota(t, userID), "the extra 2000 is charged")
+	assert.Equal(t, tokenRemain-(actual-preConsumed), getTokenRemainQuota(t, tokenID))
+	assert.Equal(t, actual, task.Quota)
+}
+
+func TestSettle_PerCallBilling_UpstreamCostSettlerDeclinedOrZeroKeepsPreCharge(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		settles bool
+		adjust  int
+	}{
+		{"settler declines the task", false, 7000},
+		{"settler finds no cost", true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncate(t)
+			ctx := context.Background()
+			const userID, tokenID, channelID = 34, 34, 34
+			const initQuota, preConsumed = 10000, 5000
+			const tokenRemain = 8000
+			seedUser(t, userID, initQuota)
+			seedToken(t, tokenID, userID, "sk-upstream-keep", tokenRemain)
+			seedChannel(t, channelID)
+
+			task := makeTask(userID, channelID, preConsumed, tokenID, BillingSourceWallet, 0)
+			task.PrivateData.BillingContext.PerCallBilling = true
+
+			adaptor := &upstreamCostAdaptor{mockAdaptor: mockAdaptor{adjustReturn: tc.adjust}, settles: tc.settles}
+			settleTaskBillingOnComplete(ctx, adaptor, task, &relaycommon.TaskInfo{Status: model.TaskStatusSuccess, TotalTokens: 9999})
+
+			assert.Equal(t, initQuota, getUserQuota(t, userID))
+			assert.Equal(t, tokenRemain, getTokenRemainQuota(t, tokenID))
+			assert.Equal(t, preConsumed, task.Quota, "no token recalculation either")
+			assert.Equal(t, int64(0), countLogs(t))
+		})
+	}
+}

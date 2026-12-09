@@ -1,0 +1,568 @@
+[
+  {
+    "model_name": "rh-happywan-std-t2v",
+    "title": "HappyWan Standard Text to Video (RunningHub model API)",
+    "workflow_id": "alibaba/happywan-standard/text-to-video",
+    "media_kind": "video",
+    "executor": "runninghub",
+    "enabled": true,
+    "input_mapping": {
+      "inputs": [],
+      "billing": "per_second",
+      "settle_markup": 1.333,
+      "resolution_prices": {
+        "480p": 1,
+        "720p": 2.167,
+        "1080p": 4.167
+      },
+      "api": {
+        "endpoint": "alibaba/happywan-standard/text-to-video",
+        "params": [
+          {
+            "name": "prompt",
+            "role": "prompt",
+            "required": true,
+            "max_length": 20000
+          },
+          {
+            "name": "resolution",
+            "role": "resolution",
+            "required": true,
+            "enum": {
+              "480p": "480p",
+              "720p": "720p",
+              "1080p": "1080p"
+            },
+            "default": "720p"
+          },
+          {
+            "name": "aspectRatio",
+            "role": "aspect_ratio",
+            "enum": {
+              "16:9": "16:9",
+              "9:16": "9:16",
+              "4:3": "4:3",
+              "3:4": "3:4",
+              "1:1": "1:1",
+              "21:9": "21:9"
+            },
+            "default": "16:9"
+          },
+          {
+            "name": "duration",
+            "role": "duration",
+            "required": true,
+            "min": 2,
+            "max": 45,
+            "default": 5,
+            "string": true
+          },
+          {
+            "name": "audio",
+            "role": "generate_audio",
+            "default": true
+          },
+          {
+            "name": "returnLastFrame",
+            "role": "fixed",
+            "value": false
+          },
+          {
+            "name": "outputFormat",
+            "role": "fixed",
+            "value": "mp4"
+          },
+          {
+            "name": "watermark",
+            "role": "fixed",
+            "value": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "model_name": "rh-happywan-std-i2v",
+    "title": "HappyWan Standard First/Last Frame to Video (RunningHub model API)",
+    "workflow_id": "alibaba/happywan-standard/image-to-video",
+    "media_kind": "video",
+    "executor": "runninghub",
+    "enabled": true,
+    "input_mapping": {
+      "inputs": [],
+      "billing": "per_second",
+      "settle_markup": 1.333,
+      "resolution_prices": {
+        "480p": 1,
+        "720p": 2.167,
+        "1080p": 4.167
+      },
+      "api": {
+        "endpoint": "alibaba/happywan-standard/image-to-video",
+        "params": [
+          {
+            "name": "prompt",
+            "role": "prompt",
+            "max_length": 20000
+          },
+          {
+            "name": "firstFrameUrl",
+            "role": "image",
+            "index": 0
+          },
+          {
+            "name": "lastFrameUrl",
+            "role": "last_frame"
+          },
+          {
+            "name": "resolution",
+            "role": "resolution",
+            "required": true,
+            "enum": {
+              "480p": "480p",
+              "720p": "720p",
+              "1080p": "1080p"
+            },
+            "default": "720p"
+          },
+          {
+            "name": "aspectRatio",
+            "role": "aspect_ratio",
+            "enum": {
+              "16:9": "16:9",
+              "9:16": "9:16",
+              "4:3": "4:3",
+              "3:4": "3:4",
+              "1:1": "1:1",
+              "21:9": "21:9"
+            }
+          },
+          {
+            "name": "duration",
+            "role": "duration",
+            "required": true,
+            "min": 2,
+            "max": 45,
+            "default": 5,
+            "string": true
+          },
+          {
+            "name": "audio",
+            "role": "generate_audio",
+            "default": true
+          },
+          {
+            "name": "returnLastFrame",
+            "role": "fixed",
+            "value": false
+          },
+          {
+            "name": "outputFormat",
+            "role": "fixed",
+            "value": "mp4"
+          },
+          {
+            "name": "watermark",
+            "role": "fixed",
+            "value": false
+          }
+        ],
+        "required_any": [
+          "firstFrameUrl",
+          "lastFrameUrl"
+        ]
+      }
+    }
+  },
+  {
+    "model_name": "rh-happywan-std-ref2v",
+    "title": "HappyWan Standard Reference to Video (RunningHub model API)",
+    "workflow_id": "alibaba/happywan-standard/reference-to-video",
+    "media_kind": "video",
+    "executor": "runninghub",
+    "enabled": true,
+    "input_mapping": {
+      "inputs": [],
+      "billing": "per_second",
+      "settle_markup": 1.333,
+      "resolution_prices": {
+        "480p": 1,
+        "720p": 2.167,
+        "1080p": 4.167
+      },
+      "api": {
+        "endpoint": "alibaba/happywan-standard/reference-to-video",
+        "params": [
+          {
+            "name": "prompt",
+            "role": "prompt",
+            "max_length": 20000
+          },
+          {
+            "name": "imageUrls",
+            "role": "image",
+            "list": true,
+            "max_items": 50
+          },
+          {
+            "name": "videoUrls",
+            "role": "video",
+            "list": true,
+            "max_items": 10
+          },
+          {
+            "name": "audioUrls",
+            "role": "audio",
+            "list": true,
+            "max_items": 10
+          },
+          {
+            "name": "referenceTaskType",
+            "role": "fixed",
+            "value": "reference"
+          },
+          {
+            "name": "resolution",
+            "role": "resolution",
+            "required": true,
+            "enum": {
+              "480p": "480p",
+              "720p": "720p",
+              "1080p": "1080p"
+            },
+            "default": "720p"
+          },
+          {
+            "name": "aspectRatio",
+            "role": "aspect_ratio",
+            "enum": {
+              "16:9": "16:9",
+              "9:16": "9:16",
+              "4:3": "4:3",
+              "3:4": "3:4",
+              "1:1": "1:1",
+              "21:9": "21:9"
+            }
+          },
+          {
+            "name": "duration",
+            "role": "duration",
+            "required": true,
+            "min": 2,
+            "max": 45,
+            "default": 5,
+            "string": true
+          },
+          {
+            "name": "audio",
+            "role": "generate_audio",
+            "default": true
+          },
+          {
+            "name": "returnLastFrame",
+            "role": "fixed",
+            "value": false
+          },
+          {
+            "name": "outputFormat",
+            "role": "fixed",
+            "value": "mp4"
+          },
+          {
+            "name": "watermark",
+            "role": "fixed",
+            "value": false
+          }
+        ],
+        "required_any": [
+          "imageUrls",
+          "videoUrls",
+          "audioUrls"
+        ]
+      }
+    }
+  },
+  {
+    "model_name": "rh-happywan-prime-t2v",
+    "title": "HappyWan Prime Text to Video (RunningHub model API)",
+    "workflow_id": "alibaba/happywan-prime/text-to-video",
+    "media_kind": "video",
+    "executor": "runninghub",
+    "enabled": true,
+    "input_mapping": {
+      "inputs": [],
+      "billing": "per_second",
+      "settle_markup": 1.333,
+      "resolution_prices": {
+        "480p": 1,
+        "720p": 2.054,
+        "1080p": 4.109
+      },
+      "api": {
+        "endpoint": "alibaba/happywan-prime/text-to-video",
+        "params": [
+          {
+            "name": "prompt",
+            "role": "prompt",
+            "required": true,
+            "max_length": 20000
+          },
+          {
+            "name": "resolution",
+            "role": "resolution",
+            "required": true,
+            "enum": {
+              "480p": "480p",
+              "720p": "720p",
+              "1080p": "1080p"
+            },
+            "default": "720p"
+          },
+          {
+            "name": "aspectRatio",
+            "role": "aspect_ratio",
+            "enum": {
+              "16:9": "16:9",
+              "9:16": "9:16",
+              "4:3": "4:3",
+              "3:4": "3:4",
+              "1:1": "1:1",
+              "21:9": "21:9"
+            },
+            "default": "16:9"
+          },
+          {
+            "name": "duration",
+            "role": "duration",
+            "required": true,
+            "min": 2,
+            "max": 45,
+            "default": 5,
+            "string": true
+          },
+          {
+            "name": "audio",
+            "role": "generate_audio",
+            "default": true
+          },
+          {
+            "name": "returnLastFrame",
+            "role": "fixed",
+            "value": false
+          },
+          {
+            "name": "outputFormat",
+            "role": "fixed",
+            "value": "mp4"
+          },
+          {
+            "name": "watermark",
+            "role": "fixed",
+            "value": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "model_name": "rh-happywan-prime-i2v",
+    "title": "HappyWan Prime First/Last Frame to Video (RunningHub model API)",
+    "workflow_id": "alibaba/happywan-prime/image-to-video",
+    "media_kind": "video",
+    "executor": "runninghub",
+    "enabled": true,
+    "input_mapping": {
+      "inputs": [],
+      "billing": "per_second",
+      "settle_markup": 1.333,
+      "resolution_prices": {
+        "480p": 1,
+        "720p": 2.054,
+        "1080p": 4.109
+      },
+      "api": {
+        "endpoint": "alibaba/happywan-prime/image-to-video",
+        "params": [
+          {
+            "name": "prompt",
+            "role": "prompt",
+            "max_length": 20000
+          },
+          {
+            "name": "firstFrameUrl",
+            "role": "image",
+            "index": 0
+          },
+          {
+            "name": "lastFrameUrl",
+            "role": "last_frame"
+          },
+          {
+            "name": "resolution",
+            "role": "resolution",
+            "required": true,
+            "enum": {
+              "480p": "480p",
+              "720p": "720p",
+              "1080p": "1080p"
+            },
+            "default": "720p"
+          },
+          {
+            "name": "aspectRatio",
+            "role": "aspect_ratio",
+            "enum": {
+              "16:9": "16:9",
+              "9:16": "9:16",
+              "4:3": "4:3",
+              "3:4": "3:4",
+              "1:1": "1:1",
+              "21:9": "21:9"
+            }
+          },
+          {
+            "name": "duration",
+            "role": "duration",
+            "required": true,
+            "min": 2,
+            "max": 45,
+            "default": 5,
+            "string": true
+          },
+          {
+            "name": "audio",
+            "role": "generate_audio",
+            "default": true
+          },
+          {
+            "name": "returnLastFrame",
+            "role": "fixed",
+            "value": false
+          },
+          {
+            "name": "outputFormat",
+            "role": "fixed",
+            "value": "mp4"
+          },
+          {
+            "name": "watermark",
+            "role": "fixed",
+            "value": false
+          }
+        ],
+        "required_any": [
+          "firstFrameUrl",
+          "lastFrameUrl"
+        ]
+      }
+    }
+  },
+  {
+    "model_name": "rh-happywan-prime-ref2v",
+    "title": "HappyWan Prime Reference to Video (RunningHub model API)",
+    "workflow_id": "alibaba/happywan-prime/reference-to-video",
+    "media_kind": "video",
+    "executor": "runninghub",
+    "enabled": true,
+    "input_mapping": {
+      "inputs": [],
+      "billing": "per_second",
+      "settle_markup": 1.333,
+      "resolution_prices": {
+        "480p": 1,
+        "720p": 2.054,
+        "1080p": 4.109
+      },
+      "api": {
+        "endpoint": "alibaba/happywan-prime/reference-to-video",
+        "params": [
+          {
+            "name": "prompt",
+            "role": "prompt",
+            "max_length": 20000
+          },
+          {
+            "name": "imageUrls",
+            "role": "image",
+            "list": true,
+            "max_items": 50
+          },
+          {
+            "name": "videoUrls",
+            "role": "video",
+            "list": true,
+            "max_items": 10
+          },
+          {
+            "name": "audioUrls",
+            "role": "audio",
+            "list": true,
+            "max_items": 10
+          },
+          {
+            "name": "referenceTaskType",
+            "role": "fixed",
+            "value": "reference"
+          },
+          {
+            "name": "resolution",
+            "role": "resolution",
+            "required": true,
+            "enum": {
+              "480p": "480p",
+              "720p": "720p",
+              "1080p": "1080p"
+            },
+            "default": "720p"
+          },
+          {
+            "name": "aspectRatio",
+            "role": "aspect_ratio",
+            "enum": {
+              "16:9": "16:9",
+              "9:16": "9:16",
+              "4:3": "4:3",
+              "3:4": "3:4",
+              "1:1": "1:1",
+              "21:9": "21:9"
+            }
+          },
+          {
+            "name": "duration",
+            "role": "duration",
+            "required": true,
+            "min": 2,
+            "max": 45,
+            "default": 5,
+            "string": true
+          },
+          {
+            "name": "audio",
+            "role": "generate_audio",
+            "default": true
+          },
+          {
+            "name": "returnLastFrame",
+            "role": "fixed",
+            "value": false
+          },
+          {
+            "name": "outputFormat",
+            "role": "fixed",
+            "value": "mp4"
+          },
+          {
+            "name": "watermark",
+            "role": "fixed",
+            "value": false
+          }
+        ],
+        "required_any": [
+          "imageUrls",
+          "videoUrls",
+          "audioUrls"
+        ]
+      }
+    }
+  }
+]

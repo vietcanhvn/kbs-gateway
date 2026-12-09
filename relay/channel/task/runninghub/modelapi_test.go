@@ -115,6 +115,31 @@ func seedMagi2Rows(t *testing.T) {
 	}
 }
 
+// seedHappyWanRows registers the six HappyWan rows exactly as the admin API
+// would receive them (testdata/happywan_model_api_rows.json).
+func seedHappyWanRows(t *testing.T) {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/happywan_model_api_rows.json")
+	require.NoError(t, err)
+	var rows []struct {
+		ModelName    string          `json:"model_name"`
+		Title        string          `json:"title"`
+		WorkflowID   string          `json:"workflow_id"`
+		MediaKind    string          `json:"media_kind"`
+		Executor     string          `json:"executor"`
+		Enabled      bool            `json:"enabled"`
+		InputMapping json.RawMessage `json:"input_mapping"`
+	}
+	require.NoError(t, common.Unmarshal(raw, &rows))
+	require.Len(t, rows, 6)
+	for _, row := range rows {
+		require.NoError(t, (&model.MediaWorkflow{
+			ModelName: row.ModelName, Title: row.Title, WorkflowID: row.WorkflowID, MediaKind: row.MediaKind,
+			Executor: row.Executor, InputMapping: string(row.InputMapping), OutputNodes: "[]", PromptTemplate: "{}", Enabled: row.Enabled,
+		}).Insert())
+	}
+}
+
 func modelAPIRelayInfo(serverURL, modelName string) *relaycommon.RelayInfo {
 	return &relaycommon.RelayInfo{
 		OriginModelName: modelName,

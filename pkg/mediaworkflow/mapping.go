@@ -38,6 +38,13 @@ type InputMapping struct {
 	// API, when set, runs a hosted model endpoint (RunningHub Standard Model
 	// API) instead of the workflow; Inputs then stay empty (see modelapi.go).
 	API *ModelAPI `json:"api,omitempty"`
+	// SettleMarkup (model API rows only), when above 0, settles a finished
+	// task from the cost RunningHub reports for it (usage.thirdPartyConsumeMoney,
+	// else consumeMoney, in USD) times this markup (1.333 = +33%), instead of
+	// keeping the pre-charge. The pre-charge (model price x seconds x
+	// resolution_prices) stays the estimate; the settlement also covers what it
+	// cannot see, such as reference video seconds billed as input.
+	SettleMarkup float64 `json:"settle_markup,omitempty"`
 }
 
 // InputBinding binds one request role to one node input.
@@ -230,6 +237,12 @@ func (m InputMapping) Validate(workflow map[string]map[string]any) error {
 	}
 	if m.Billing != "" && m.Billing != "per_call" && m.Billing != "per_second" {
 		return fmt.Errorf("billing must be per_call or per_second")
+	}
+	if math.IsNaN(m.SettleMarkup) || math.IsInf(m.SettleMarkup, 0) || m.SettleMarkup < 0 {
+		return fmt.Errorf("settle_markup must be a number of 0 or more")
+	}
+	if m.SettleMarkup > 0 && m.API == nil {
+		return fmt.Errorf("settle_markup is for model API rows (input_mapping.api)")
 	}
 	for tier, ratio := range m.ResolutionPrices {
 		if !KnownResolution(tier) {

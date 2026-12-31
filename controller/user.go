@@ -294,6 +294,7 @@ func Register(c *gin.Context) {
 		Role:        common.RoleCommonUser, // 明确设置角色为普通用户
 	}
 	cleanUser.Email = user.Email
+	cleanUser.EmailUnverified = !common.EmailVerificationEnabled
 	if err := cleanUser.Insert(inviterId); err != nil {
 		if errors.Is(err, model.ErrEmailAlreadyTaken) {
 			common.ApiErrorI18n(c, i18n.MsgUserEmailAlreadyTaken)
@@ -722,6 +723,22 @@ func UpdateUser(c *gin.Context) {
 		updatedUser.Password = "" // rollback to what it should be
 	}
 	updatePassword := updatedUser.Password != ""
+	// A new email sent by the administrator is stored as verified; an empty one leaves the current email alone.
+	email := model.NormalizeEmail(updatedUser.Email)
+	if email != "" && email != model.NormalizeEmail(originUser.Email) {
+		if !emailPattern.MatchString(email) {
+			common.ApiErrorI18n(c, i18n.MsgSettingEmailInvalid)
+			return
+		}
+		if err := model.BindEmailToUser(originUser, email); err != nil {
+			if errors.Is(err, model.ErrEmailAlreadyTaken) {
+				writeAdminEmailTaken(c, email)
+				return
+			}
+			common.ApiError(c, err)
+			return
+		}
+	}
 	authzTouched := false
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		if err := updatedUser.EditWithTx(tx, updatePassword); err != nil {
@@ -1022,6 +1039,21 @@ func DeleteSelf(c *gin.Context) {
 	return
 }
 
+// writeAdminEmailTaken tells an administrator which account holds the email, so AIC/KimKid can offer that account to the
+// person. user_id is 0 when a deleted account still holds it.
+func writeAdminEmailTaken(c *gin.Context, email string) {
+	holderID := 0
+	if holder, err := model.GetUniqueUserByEmail(email); err == nil {
+		holderID = holder.Id
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": false,
+		"code":    "email_taken",
+		"message": i18n.T(c, i18n.MsgUserEmailAlreadyTaken),
+		"data":    gin.H{"user_id": holderID},
+	})
+}
+
 func CreateUser(c *gin.Context) {
 	var user model.User
 	err := common.DecodeJson(c.Request.Body, &user)
@@ -1032,6 +1064,13 @@ func CreateUser(c *gin.Context) {
 	}
 	if err := common.Validate.Struct(&user); err != nil {
 		common.ApiErrorI18n(c, i18n.MsgUserInputInvalid, map[string]any{"Error": err.Error()})
+		return
+	}
+	// The administrator vouches for the email (AIC/KimKid send the one they verified), so the sign-up domain list does
+	// not apply: school addresses are welcome.
+	user.Email = model.NormalizeEmail(user.Email)
+	if user.Email != "" && !emailPattern.MatchString(user.Email) {
+		common.ApiErrorI18n(c, i18n.MsgSettingEmailInvalid)
 		return
 	}
 	if user.DisplayName == "" {
@@ -1047,6 +1086,7 @@ func CreateUser(c *gin.Context) {
 		Username:    user.Username,
 		Password:    user.Password,
 		DisplayName: user.DisplayName,
+		Email:       user.Email,
 		Role:        user.Role, // 保持管理员设置的角色
 	}
 	authzTouched := false
@@ -1058,6 +1098,10 @@ func CreateUser(c *gin.Context) {
 		authzTouched = touched
 		return err
 	}); err != nil {
+		if errors.Is(err, model.ErrEmailAlreadyTaken) {
+			writeAdminEmailTaken(c, user.Email)
+			return
+		}
 		common.ApiError(c, err)
 		return
 	}

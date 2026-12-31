@@ -325,6 +325,16 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		}
 	}
 
+	// The provider vouches for the email and one account already holds it (opened by AIC/KimKid for this person, or a
+	// password sign-up): that account is theirs, so sign in to it instead of refusing with "email already taken".
+	linked, err := linkOAuthUserByVerifiedEmail(provider, oauthUser)
+	if err != nil {
+		return nil, err
+	}
+	if linked != nil {
+		return linked, nil
+	}
+
 	// User doesn't exist, create new user if registration is enabled
 	if !common.RegisterEnabled {
 		return nil, &OAuthRegistrationDisabledError{}
@@ -429,6 +439,42 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		user.FinalizeOAuthUserCreation(inviterId)
 	}
 
+	return user, nil
+}
+
+// linkOAuthUserByVerifiedEmail binds the provider ID to the one account that holds the same verified email and returns
+// it, or returns nil when there is no account it may join. Left out on purpose: administrators and accounts with 2FA
+// (they bind from their settings page), an address nobody proved, and an account tied to another ID of this provider.
+func linkOAuthUserByVerifiedEmail(provider oauth.Provider, oauthUser *oauth.OAuthUser) (*model.User, error) {
+	column := provider.ProviderUserIDColumn()
+	if !oauthUser.EmailVerified || column == "" {
+		return nil, nil
+	}
+	user, err := model.GetUniqueUserByEmail(oauthUser.Email)
+	if errors.Is(err, model.ErrEmailNotFound) || errors.Is(err, model.ErrEmailAmbiguous) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if user.EmailUnverified || user.Role >= common.RoleAdminUser {
+		return nil, nil
+	}
+	if user.Status != common.UserStatusEnabled {
+		return user, nil // the caller reports the ban
+	}
+	twoFA, err := model.IsTwoFAEnabled(user.Id)
+	if err != nil {
+		return nil, err
+	}
+	if twoFA {
+		return nil, nil
+	}
+	bound, err := model.BindEmptyUserColumn(user.Id, column, oauthUser.ProviderUserID)
+	if err != nil || !bound {
+		return nil, err
+	}
+	common.SysLog(fmt.Sprintf("[OAuth] user %d joined to %s by verified email", user.Id, provider.GetName()))
 	return user, nil
 }
 

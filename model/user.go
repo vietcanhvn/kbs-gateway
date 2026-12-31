@@ -85,6 +85,7 @@ type User struct {
 	Role             int                        `json:"role" gorm:"type:int;default:1"`   // admin, common
 	Status           int                        `json:"status" gorm:"type:int;default:1"` // enabled, disabled
 	Email            string                     `json:"email" gorm:"index" validate:"max=50"`
+	EmailUnverified  bool                       `json:"-" gorm:"default:false"` // password sign-up while email verification was off: nobody proved the address
 	GitHubId         string                     `json:"github_id" gorm:"column:github_id;index"`
 	DiscordId        string                     `json:"discord_id" gorm:"column:discord_id;index"`
 	OidcId           string                     `json:"oidc_id" gorm:"column:oidc_id;index"`
@@ -212,6 +213,18 @@ func UpdateUserBindColumn(userId int, column string, value string) error {
 		return fmt.Errorf("invalid user bind column: %s", column)
 	}
 	return DB.Model(&User{}).Where("id = ?", userId).Update(column, value).Error
+}
+
+// BindEmptyUserColumn sets a provider ID on an account that has none for that provider yet. It reports false, and
+// changes nothing, when the account already carries one.
+func BindEmptyUserColumn(userId int, column string, value string) (bool, error) {
+	if !userBindColumns[column] {
+		return false, fmt.Errorf("invalid user bind column: %s", column)
+	}
+	result := DB.Model(&User{}).Where("id = ?", userId).
+		Where(fmt.Sprintf("(%s = '' OR %s IS NULL)", column, column)).
+		Update(column, value)
+	return result.RowsAffected == 1, result.Error
 }
 
 // 根据用户角色生成默认的边栏配置
@@ -605,7 +618,11 @@ func BindEmailToUser(user *User, email string) error {
 				return err
 			}
 			user.Email = email
-			return user.UpdateWithTx(tx, false)
+			if err := user.UpdateWithTx(tx, false); err != nil {
+				return err
+			}
+			user.EmailUnverified = false
+			return tx.Model(&User{}).Where("id = ?", user.Id).Update("email_unverified", false).Error
 		})
 	}); err != nil {
 		return err
